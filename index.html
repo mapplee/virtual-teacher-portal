@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Teacher - P2P Portal</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header p {
+            color: #8892b0;
+            font-size: 1.1rem;
+        }
+
+        .connection-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #8892b0;
+            font-size: 0.9rem;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 14px 18px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn:disabled {
+            background: #444;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .status {
+            text-align: center;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .status.connecting {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid rgba(255, 193, 7, 0.3);
+            color: #ffc107;
+        }
+
+        .status.connected {
+            background: rgba(76, 175, 80, 0.1);
+            border: 1px solid rgba(76, 175, 80, 0.3);
+            color: #4caf50;
+        }
+
+        .status.error {
+            background: rgba(244, 67, 54, 0.1);
+            border: 1px solid rgba(244, 67, 54, 0.3);
+            color: #f44336;
+        }
+
+        .status.offline {
+            background: rgba(158, 158, 158, 0.1);
+            border: 1px solid rgba(158, 158, 158, 0.3);
+            color: #9e9e9e;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid transparent;
+            border-top-color: currentColor;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .app-frame {
+            display: none;
+            background: #fff;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .app-frame.visible {
+            display: block;
+        }
+
+        .app-toolbar {
+            background: #f5f5f5;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .app-toolbar .dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .app-toolbar .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .app-toolbar .dot.red { background: #ff5f56; }
+        .app-toolbar .dot.yellow { background: #ffbd2e; }
+        .app-toolbar .dot.green { background: #27c93f; }
+
+        .app-toolbar .url {
+            flex: 1;
+            background: #fff;
+            padding: 8px 16px;
+            border-radius: 6px;
+            color: #333;
+            font-size: 0.9rem;
+            border: 1px solid #e0e0e0;
+        }
+
+        .app-content {
+            min-height: 500px;
+            background: #fff;
+            color: #333;
+            padding: 0;
+        }
+
+        #app-container {
+            width: 100%;
+            min-height: 500px;
+        }
+
+        .how-it-works {
+            margin-top: 40px;
+            padding: 30px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 16px;
+        }
+
+        .how-it-works h3 {
+            margin-bottom: 20px;
+            color: #00d4ff;
+        }
+
+        .how-it-works ol {
+            padding-left: 20px;
+            color: #8892b0;
+            line-height: 1.8;
+        }
+
+        .how-it-works code {
+            background: rgba(0, 212, 255, 0.1);
+            padding: 2px 8px;
+            border-radius: 4px;
+            color: #00d4ff;
+        }
+
+        .disconnect-btn {
+            background: #f44336;
+            margin-top: 20px;
+        }
+
+        .disconnect-btn:hover {
+            box-shadow: 0 10px 30px rgba(244, 67, 54, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Virtual Teacher</h1>
+            <p>P2P Tunnel - Connect directly to the server</p>
+        </div>
+
+        <div class="connection-box" id="connection-box">
+            <div class="input-group">
+                <label for="peer-id">Server Peer ID</label>
+                <input type="text" id="peer-id" placeholder="Enter the server's peer ID" value="">
+            </div>
+            <button class="btn" id="connect-btn" onclick="connect()">
+                Connect to Server
+            </button>
+            <div class="status offline" id="status">
+                Enter the peer ID provided by the server owner
+            </div>
+        </div>
+
+        <div class="app-frame" id="app-frame">
+            <div class="app-toolbar">
+                <div class="dots">
+                    <div class="dot red"></div>
+                    <div class="dot yellow"></div>
+                    <div class="dot green"></div>
+                </div>
+                <div class="url" id="current-url">P2P Connection</div>
+            </div>
+            <div class="app-content">
+                <div id="app-container"></div>
+            </div>
+            <button class="btn disconnect-btn" onclick="disconnect()">
+                Disconnect
+            </button>
+        </div>
+
+        <div class="how-it-works">
+            <h3>How it works</h3>
+            <ol>
+                <li>The server owner runs the tunnel on their PC</li>
+                <li>They share their <code>Peer ID</code> with you</li>
+                <li>You enter the ID above and click Connect</li>
+                <li>A direct P2P connection is established (no middleman!)</li>
+                <li>You can now access the app as if it were a normal website</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        let peer = null;
+        let conn = null;
+        let pendingRequests = new Map();
+        let requestId = 0;
+
+        const statusEl = document.getElementById('status');
+        const connectBtn = document.getElementById('connect-btn');
+        const connectionBox = document.getElementById('connection-box');
+        const appFrame = document.getElementById('app-frame');
+        const appContainer = document.getElementById('app-container');
+        const currentUrl = document.getElementById('current-url');
+
+        // Check URL params for peer ID
+        const urlParams = new URLSearchParams(window.location.search);
+        const peerId = urlParams.get('peer');
+        if (peerId) {
+            document.getElementById('peer-id').value = peerId;
+        }
+
+        function setStatus(type, message) {
+            statusEl.className = 'status ' + type;
+            statusEl.innerHTML = message;
+        }
+
+        function connect() {
+            const serverPeerId = document.getElementById('peer-id').value.trim();
+
+            if (!serverPeerId) {
+                setStatus('error', 'Please enter a peer ID');
+                return;
+            }
+
+            connectBtn.disabled = true;
+            setStatus('connecting', '<span class="spinner"></span> Connecting...');
+
+            // Create our peer
+            peer = new Peer();
+
+            peer.on('open', (myId) => {
+                console.log('My peer ID:', myId);
+                setStatus('connecting', '<span class="spinner"></span> Connecting to server...');
+
+                // Connect to server
+                conn = peer.connect(serverPeerId, { reliable: true });
+
+                conn.on('open', () => {
+                    console.log('Connected to server!');
+                    setStatus('connected', '✅ Connected! Loading app...');
+
+                    // Hide connection box, show app frame
+                    setTimeout(() => {
+                        connectionBox.style.display = 'none';
+                        appFrame.classList.add('visible');
+                        loadApp('/');
+                    }, 500);
+                });
+
+                conn.on('data', (data) => {
+                    try {
+                        const response = JSON.parse(data);
+                        handleResponse(response);
+                    } catch (e) {
+                        console.error('Failed to parse response:', e);
+                    }
+                });
+
+                conn.on('close', () => {
+                    setStatus('offline', 'Connection closed');
+                    resetUI();
+                });
+
+                conn.on('error', (err) => {
+                    setStatus('error', '❌ Connection error: ' + err.message);
+                    resetUI();
+                });
+            });
+
+            peer.on('error', (err) => {
+                console.error('Peer error:', err);
+                if (err.type === 'peer-unavailable') {
+                    setStatus('error', '❌ Server not found. Check the peer ID.');
+                } else {
+                    setStatus('error', '❌ Error: ' + err.message);
+                }
+                resetUI();
+            });
+        }
+
+        function disconnect() {
+            if (conn) conn.close();
+            if (peer) peer.destroy();
+            resetUI();
+        }
+
+        function resetUI() {
+            connectBtn.disabled = false;
+            connectionBox.style.display = 'block';
+            appFrame.classList.remove('visible');
+            appContainer.innerHTML = '';
+            conn = null;
+            peer = null;
+        }
+
+        function sendRequest(method, path, body = null, headers = {}) {
+            return new Promise((resolve, reject) => {
+                if (!conn || conn.open !== true) {
+                    reject(new Error('Not connected'));
+                    return;
+                }
+
+                const id = ++requestId;
+                const request = {
+                    id,
+                    method,
+                    path,
+                    headers,
+                    body
+                };
+
+                pendingRequests.set(id, { resolve, reject });
+                conn.send(JSON.stringify(request));
+
+                // Timeout after 30 seconds
+                setTimeout(() => {
+                    if (pendingRequests.has(id)) {
+                        pendingRequests.delete(id);
+                        reject(new Error('Request timeout'));
+                    }
+                }, 30000);
+            });
+        }
+
+        function handleResponse(response) {
+            // For now, just update the app container with the response
+            if (response.body) {
+                // Check if it's HTML
+                if (response.headers && response.headers['content-type'] &&
+                    response.headers['content-type'].includes('text/html')) {
+                    renderHTML(response.body);
+                } else {
+                    appContainer.innerHTML = `<pre style="padding: 20px; white-space: pre-wrap;">${escapeHtml(response.body)}</pre>`;
+                }
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderHTML(html) {
+            // Create an iframe to safely render the HTML
+            const iframe = document.createElement('iframe');
+            iframe.style.width = '100%';
+            iframe.style.height = '500px';
+            iframe.style.border = 'none';
+
+            appContainer.innerHTML = '';
+            appContainer.appendChild(iframe);
+
+            // Write HTML to iframe
+            const doc = iframe.contentDocument || iframe.contentWindow.document;
+            doc.open();
+            doc.write(html);
+            doc.close();
+
+            // Intercept link clicks in iframe
+            iframe.contentWindow.document.addEventListener('click', (e) => {
+                if (e.target.tagName === 'A') {
+                    e.preventDefault();
+                    const href = e.target.getAttribute('href');
+                    if (href && !href.startsWith('http')) {
+                        loadApp(href);
+                    }
+                }
+            });
+        }
+
+        async function loadApp(path) {
+            currentUrl.textContent = 'P2P: ' + path;
+            appContainer.innerHTML = '<div style="padding: 40px; text-align: center; color: #666;"><span class="spinner" style="border-top-color: #666;"></span> Loading...</div>';
+
+            try {
+                const response = await sendRequest('GET', path);
+                handleResponse(response);
+            } catch (err) {
+                appContainer.innerHTML = `<div style="padding: 40px; text-align: center; color: #f44336;">Error: ${err.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
