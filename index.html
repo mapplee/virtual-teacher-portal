@@ -426,7 +426,15 @@
         }
 
         function handleResponse(response) {
-            // For now, just update the app container with the response
+            // Resolve pending request if ID matches
+            if (response.id && pendingRequests.has(response.id)) {
+                const { resolve } = pendingRequests.get(response.id);
+                pendingRequests.delete(response.id);
+                resolve(response);
+                return;
+            }
+
+            // Fallback: update the app container with the response
             if (response.body) {
                 // Check if it's HTML
                 if (response.headers && response.headers['content-type'] &&
